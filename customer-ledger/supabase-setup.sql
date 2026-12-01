@@ -106,6 +106,9 @@ revoke all on public.customer_profiles, public.customer_subscriptions,
 grant select on public.customer_profiles, public.customer_subscriptions,
   public.customer_ledgers, public.payment_orders to authenticated;
 
+grant select on public.customer_profiles to service_role;
+grant select, insert, update, delete on public.payment_orders to service_role;
+
 drop policy if exists "Users can read their own profile" on public.customer_profiles;
 create policy "Users can read their own profile"
   on public.customer_profiles for select to authenticated
