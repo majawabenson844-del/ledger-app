@@ -1,0 +1,5 @@
+[functions.username-login]
+verify_jwt = false
+
+[functions.paynow-notify]
+verify_jwt = false

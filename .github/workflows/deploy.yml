@@ -30,6 +30,8 @@ jobs:
         run: |
           mkdir site
           cp index.html styles.css script.js supabase-config.js site/
+          mkdir -p site/customer-ledger
+          cp customer-ledger/index.html customer-ledger/styles.css customer-ledger/script.js customer-ledger/supabase-config.js site/customer-ledger/
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5

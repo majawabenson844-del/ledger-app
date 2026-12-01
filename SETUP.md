@@ -22,7 +22,7 @@ The app is a static website. It authenticates invited users with Supabase, encry
 4. Wait for the deployment to finish. GitHub Pages will show the shareable site URL in the workflow run or under **Settings → Pages**. For this repository, it is normally `https://majawabenson844-del.github.io/ledger-app/`.
 5. Add that final URL to Supabase's **Authentication → URL Configuration** as the site URL and an allowed redirect URL.
 
-The deployment workflow copies only the four app files into the published site; it does not publish other spreadsheets, PDFs, or files in the workspace.
+The deployment workflow publishes the root shared-ledger files and the static customer app at `/customer-ledger/`. It does not publish other spreadsheets, PDFs, or files in the workspace. The customer app is a separate product and requires its own Supabase project and Edge Function secrets; follow [`customer-ledger/README.md`](./customer-ledger/README.md) before enabling it.
 
 ## 3. First use and shared access
 
