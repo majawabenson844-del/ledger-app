@@ -785,7 +785,10 @@ authForm.addEventListener("submit", async event => {
       const { data, error } = await client.auth.signUp({
         email: signupEmail.value.trim(),
         password: authPassword.value,
-        options: { data: { first_name: firstName, last_name: lastName, username } }
+        options: {
+          emailRedirectTo: window.location.href.split("#")[0],
+          data: { first_name: firstName, last_name: lastName, username }
+        }
       });
       if (error) throw error;
       if (data.session) {
