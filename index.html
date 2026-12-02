@@ -17,10 +17,10 @@
         <p class="eyebrow">Private ledger</p>
         <h1 id="auth-title">Welcome back</h1>
         <p class="gate-description">Sign in with an invited account to open the shared financial dashboard.</p>
-        <form id="auth-form">
+        <form id="auth-form" autocomplete="off">
           <label class="field">
             <span>Email</span>
-            <input id="auth-email" type="email" autocomplete="email" required />
+            <input id="auth-email" name="shared-ledger-email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required />
           </label>
           <label class="field" id="auth-password-field">
             <span>Password</span>
@@ -30,7 +30,7 @@
           <button class="text-button" id="reset-password" type="button">Forgot password?</button>
           <p class="status-message" id="auth-message" role="status" aria-live="polite"></p>
         </form>
-        <p class="gate-footnote">Access is limited to email accounts invited by the ledger owner.</p>
+        <p class="gate-footnote">Use the invited email address, not your personal-ledger username. Access is limited to accounts invited by the ledger owner.</p>
       </section>
     </main>
 
