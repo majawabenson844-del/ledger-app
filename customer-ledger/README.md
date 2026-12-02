@@ -38,3 +38,4 @@ This app offers one-time renewals: **USD $3 monthly, USD $10 quarterly, or USD $
 - This is a static front end with Supabase Edge Functions for username authentication and Paynow. Never deploy without the SQL setup and functions; those enforce account isolation, password-login throttling, trial gating, and payment confirmation.
 - Transaction history is retained by date. Monthly views include an automatically calculated opening balance carried forward from earlier transactions; it is not duplicated in all-time totals.
 - “Loans” tracks money customers lend to others, while “I owe” separately tracks money borrowed or held for other people and records repayments. These debt records are not treated as income or expenses.
+- When adding or editing a loan, choose whether the funds come from your account or another source. Another source is recorded as income, with an equal loan-disbursement expense; repayments are added as income from the borrower.

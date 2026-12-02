@@ -185,13 +185,26 @@ function validateLedger(value) {
       !item || typeof item.id !== "string" || typeof item.name !== "string" ||
       typeof item.phone !== "string" || typeof item.note !== "string" ||
       !validMoney(item.amount) || !isValidDate(item.date) ||
-      (item.dueDate && !isValidDate(item.dueDate)) || !Array.isArray(item.payments)
+      (item.dueDate && !isValidDate(item.dueDate)) || !Array.isArray(item.payments) ||
+      (item.fundingType !== undefined && item.fundingType !== "" && !["account", "other"].includes(item.fundingType)) ||
+      (item.fundingSource !== undefined && typeof item.fundingSource !== "string") ||
+      (item.fundingIncomeTransactionId !== undefined && typeof item.fundingIncomeTransactionId !== "string") ||
+      (item.fundingExpenseTransactionId !== undefined && typeof item.fundingExpenseTransactionId !== "string")
     ) throw new Error("The ledger contains an invalid loan.");
     const payments = item.payments.map(payment => {
-      if (!payment || typeof payment.id !== "string" || !validMoney(payment.amount) || !isValidDate(payment.date)) {
+      if (
+        !payment || typeof payment.id !== "string" || !validMoney(payment.amount) ||
+        !isValidDate(payment.date) ||
+        (payment.transactionId !== undefined && typeof payment.transactionId !== "string")
+      ) {
         throw new Error("The ledger contains an invalid loan repayment.");
       }
-      return { id: payment.id, amount: payment.amount, date: payment.date };
+      return {
+        id: payment.id,
+        amount: payment.amount,
+        date: payment.date,
+        transactionId: payment.transactionId || ""
+      };
     });
     if (payments.reduce((sum, payment) => sum + payment.amount, 0) > item.amount + 0.01) {
       throw new Error("A loan's repayments exceed the original amount.");
@@ -204,6 +217,10 @@ function validateLedger(value) {
       date: item.date,
       dueDate: item.dueDate || "",
       note: item.note.slice(0, 180),
+      fundingType: item.fundingType || "",
+      fundingSource: typeof item.fundingSource === "string" ? item.fundingSource.slice(0, 100) : "",
+      fundingIncomeTransactionId: typeof item.fundingIncomeTransactionId === "string" ? item.fundingIncomeTransactionId : "",
+      fundingExpenseTransactionId: typeof item.fundingExpenseTransactionId === "string" ? item.fundingExpenseTransactionId : "",
       payments
     };
   });
@@ -501,6 +518,66 @@ function renderLoans() {
 
 function renderDebts() {
   const target = document.querySelector("#debt-list");
+function upsertLoanTransaction(id, transaction) {
+  const transactionId = id || newId();
+  const item = {
+    id: transactionId,
+    ...transaction,
+    amount: Math.round(transaction.amount * 100) / 100
+  };
+  const index = ledger.transactions.findIndex(entry => entry.id === transactionId);
+  if (index >= 0) ledger.transactions[index] = item;
+  else ledger.transactions.push(item);
+  return transactionId;
+}
+
+function syncLoanFundingTransactions(loan) {
+  if (loan.fundingType === "other") {
+    loan.fundingIncomeTransactionId = upsertLoanTransaction(loan.fundingIncomeTransactionId, {
+      description: `Loan funds received from ${loan.fundingSource}`,
+      category: "Loan funding",
+      note: `Funding for loan to ${loan.name}`,
+      type: "income",
+      amount: loan.amount,
+      date: loan.date
+    });
+  } else {
+    if (loan.fundingIncomeTransactionId) {
+      ledger.transactions = ledger.transactions.filter(item => item.id !== loan.fundingIncomeTransactionId);
+    }
+    loan.fundingIncomeTransactionId = "";
+  }
+
+  loan.fundingExpenseTransactionId = upsertLoanTransaction(loan.fundingExpenseTransactionId, {
+    description: `Loan to ${loan.name}`,
+    category: "Loan disbursement",
+    note: `Funded from ${loan.fundingType === "other" ? loan.fundingSource : "my account"}`,
+    type: "expense",
+    amount: loan.amount,
+    date: loan.date
+  });
+}
+
+function addLoanRepaymentTransaction(loan, payment) {
+  payment.transactionId = upsertLoanTransaction(payment.transactionId, {
+    description: `Loan repayment from ${loan.name}`,
+    category: "Loan repayment",
+    note: `Received from ${loan.name}`,
+    type: "income",
+    amount: payment.amount,
+    date: payment.date
+  });
+}
+
+function removeLoanTransactions(loan) {
+  const transactionIds = new Set([
+    loan.fundingIncomeTransactionId,
+    loan.fundingExpenseTransactionId,
+    ...loan.payments.map(payment => payment.transactionId)
+  ].filter(Boolean));
+  ledger.transactions = ledger.transactions.filter(item => !transactionIds.has(item.id));
+}
+
   target.replaceChildren();
   const openDebts = ledger.debts.filter(debt =>
     debt.amount - debt.payments.reduce((sum, payment) => sum + payment.amount, 0) > 0.009);
@@ -1043,10 +1120,16 @@ loanForm.addEventListener("submit", async event => {
   if (!loan.name) {
     setMessage(loanMessage, "Enter the person's name.");
     return;
+  const fundingType = document.querySelector("#loan-funding-type").value;
+  const fundingSource = document.querySelector("#loan-funding-source").value.trim();
   }
   if (existing) ledger.loans = ledger.loans.map(item => item.id === id ? loan : item);
   else ledger.loans.push(loan);
   render();
+  if (!["account", "other"].includes(fundingType) || (fundingType === "other" && !fundingSource)) {
+    setMessage(loanMessage, "Choose where the loan money comes from and enter the source name.");
+    return;
+  }
   try {
     await persist();
     loanDialog.close();
@@ -1061,6 +1144,10 @@ function openLoanEditor(id) {
   document.querySelector("#loan-id").value = loan.id;
   document.querySelector("#loan-form-title").textContent = "Edit loan";
   document.querySelector("#borrower-name").value = loan.name;
+    fundingType,
+    fundingSource: fundingType === "other" ? fundingSource : "",
+    fundingIncomeTransactionId: existing?.fundingIncomeTransactionId || "",
+    fundingExpenseTransactionId: existing?.fundingExpenseTransactionId || "",
   document.querySelector("#borrower-phone").value = loan.phone;
   document.querySelector("#loan-amount").value = String(loan.amount);
   document.querySelector("#loan-date").value = loan.date;
@@ -1069,6 +1156,7 @@ function openLoanEditor(id) {
   setMessage(loanMessage, "");
   loanDialog.showModal();
 }
+  syncLoanFundingTransactions(loan);
 
 function openRepaymentForm(id) {
   const loan = ledger.loans.find(item => item.id === id);
@@ -1089,6 +1177,11 @@ document.querySelector("#repayment-form").addEventListener("submit", async event
   const id = document.querySelector("#repayment-loan-id").value;
   const loan = ledger.loans.find(item => item.id === id);
   const amount = Number(document.querySelector("#repayment-amount").value);
+  document.querySelector("#loan-funding-type").value = loan.fundingType || "";
+  document.querySelector("#loan-funding-source").value = loan.fundingSource || "";
+  const usesOtherSource = loan.fundingType === "other";
+  document.querySelector("#loan-funding-source-field").hidden = !usesOtherSource;
+  document.querySelector("#loan-funding-source").required = usesOtherSource;
   const date = document.querySelector("#repayment-date").value;
   if (!loan || !validMoney(amount) || !isValidDate(date)) {
     setMessage(document.querySelector("#repayment-message"), "Enter a valid repayment amount and date.");
@@ -1100,7 +1193,9 @@ document.querySelector("#repayment-form").addEventListener("submit", async event
     setMessage(document.querySelector("#repayment-message"), `The amount cannot exceed the remaining ${formatAmount(remaining)}.`);
     return;
   }
-  loan.payments.push({ id: newId(), amount: Math.round(amount * 100) / 100, date });
+  const payment = { id: newId(), amount: Math.round(amount * 100) / 100, date };
+  addLoanRepaymentTransaction(loan, payment);
+  loan.payments.push(payment);
   render();
   try {
     await persist();
@@ -1116,7 +1211,9 @@ async function markLoanRepaid(id) {
   const paid = loan.payments.reduce((sum, payment) => sum + payment.amount, 0);
   const remaining = Math.max(0, loan.amount - paid);
   if (!remaining || !confirm(`Mark ${loan.name}'s remaining ${formatAmount(remaining)} as repaid?`)) return;
-  loan.payments.push({ id: newId(), amount: Math.round(remaining * 100) / 100, date: localDateString() });
+  const payment = { id: newId(), amount: Math.round(remaining * 100) / 100, date: localDateString() };
+  addLoanRepaymentTransaction(loan, payment);
+  loan.payments.push(payment);
   render();
   try {
     await persist();
@@ -1133,7 +1230,8 @@ document.querySelector("#loan-list").addEventListener("click", async event => {
   if (action === "full-repay") return markLoanRepaid(id);
   if (action === "edit-loan") return openLoanEditor(id);
   const loan = ledger.loans.find(item => item.id === id);
-  if (!loan || !confirm(`Delete the loan for ${loan.name} and its repayment history?`)) return;
+  if (!loan || !confirm(`Delete the loan for ${loan.name}, its repayment history, and linked balance entries?`)) return;
+  removeLoanTransactions(loan);
   ledger.loans = ledger.loans.filter(item => item.id !== id);
   render();
   try {

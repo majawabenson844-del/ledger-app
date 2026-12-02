@@ -260,6 +260,8 @@
           <label class="field"><span>Amount lent</span><input id="loan-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
           <label class="field"><span>Date lent</span><input id="loan-date" type="date" required /></label>
         </div>
+        <label class="field"><span>Where does the loan money come from?</span><select id="loan-funding-type" required><option value="" selected disabled>Choose a source</option><option value="account">My account</option><option value="other">Another source</option></select></label>
+        <label class="field" id="loan-funding-source-field" hidden><span>Source name</span><input id="loan-funding-source" maxlength="100" placeholder="e.g. Family or another lender" /></label>
         <label class="field"><span>Due date <span class="optional">(optional)</span></span><input id="loan-due" type="date" /></label>
         <label class="field"><span>Note <span class="optional">(optional)</span></span><input id="loan-note" maxlength="180" placeholder="e.g. No interest" /></label>
         <div class="form-actions"><button class="button button-primary" type="submit">Save loan</button><button class="button button-quiet" type="button" data-close-dialog>Cancel</button></div>
@@ -272,6 +274,7 @@
         <div class="dialog-heading"><div><p class="eyebrow">Loan repayment</p><h2>Record money paid back</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
         <input id="repayment-loan-id" type="hidden" />
         <p class="dialog-description" id="repayment-description"></p>
+        <p class="dialog-description">This repayment will be added to your balance as income from this borrower.</p>
         <div class="form-row">
           <label class="field"><span>Amount paid</span><input id="repayment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
           <label class="field"><span>Date paid</span><input id="repayment-date" type="date" required /></label>
