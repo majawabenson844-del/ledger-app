@@ -9,8 +9,8 @@ const CATEGORIES = {
 
 const authScreen = document.querySelector("#auth-screen");
 const authForm = document.querySelector("#auth-form");
-const authEmail = document.querySelector("#auth-email");
-const authPassword = document.querySelector("#auth-password");
+const authEmail = document.querySelector("#shared-login-email");
+const authPassword = document.querySelector("#shared-login-password");
 const authMessage = document.querySelector("#auth-message");
 const lockScreen = document.querySelector("#lock-screen");
 const lockTitle = document.querySelector("#lock-title");

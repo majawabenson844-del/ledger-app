@@ -20,11 +20,11 @@
         <form id="auth-form" autocomplete="off">
           <label class="field">
             <span>Email</span>
-            <input id="auth-email" name="shared-ledger-email" type="email" autocomplete="email" autocapitalize="none" spellcheck="false" required />
+            <input id="shared-login-email" name="shared-ledger-identity" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required />
           </label>
           <label class="field" id="auth-password-field">
             <span>Password</span>
-            <input id="auth-password" type="password" autocomplete="current-password" required />
+            <input id="shared-login-password" name="shared-ledger-secret" type="password" autocomplete="off" required />
           </label>
           <button class="button button-primary full-width" id="auth-submit" type="submit">Sign in</button>
           <button class="text-button" id="reset-password" type="button">Forgot password?</button>
