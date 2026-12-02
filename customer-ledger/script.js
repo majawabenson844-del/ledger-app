@@ -1,5 +1,5 @@
 const BACKUP_FORMAT = "benson-ledger-encrypted";
-const BACKUP_VERSION = 2;
+const BACKUP_VERSION = 3;
 const PBKDF2_ITERATIONS = 310000;
 const DEFAULT_CURRENCY = "USD";
 const CATEGORIES = {
@@ -32,6 +32,11 @@ const noteInput = document.querySelector("#note");
 const loanDialog = document.querySelector("#loan-dialog");
 const loanForm = document.querySelector("#loan-form");
 const loanMessage = document.querySelector("#loan-message");
+const debtDialog = document.querySelector("#debt-dialog");
+const debtForm = document.querySelector("#debt-form");
+const debtMessage = document.querySelector("#debt-message");
+const debtRepaymentDialog = document.querySelector("#debt-repayment-dialog");
+const debtRepaymentForm = document.querySelector("#debt-repayment-form");
 const savingsDialog = document.querySelector("#savings-dialog");
 const savingsForm = document.querySelector("#savings-form");
 const savingsMessage = document.querySelector("#savings-message");
@@ -55,7 +60,7 @@ let accessExpiryTimer = null;
 let passwordRecoveryActive = false;
 
 function emptyLedger() {
-  return { currency: DEFAULT_CURRENCY, transactions: [], loans: [], savings: [] };
+  return { currency: DEFAULT_CURRENCY, transactions: [], loans: [], debts: [], savings: [] };
 }
 
 function setMessage(element, message, success = false) {
@@ -194,6 +199,37 @@ function validateLedger(value) {
     };
   });
 
+  if (value.debts !== undefined && !Array.isArray(value.debts)) {
+    throw new Error("The ledger debt records are invalid.");
+  }
+  const debts = (value.debts || []).map(item => {
+    if (
+      !item || typeof item.id !== "string" || typeof item.name !== "string" ||
+      typeof item.phone !== "string" || typeof item.note !== "string" ||
+      !validMoney(item.amount) || !isValidDate(item.date) ||
+      (item.dueDate && !isValidDate(item.dueDate)) || !Array.isArray(item.payments)
+    ) throw new Error("The ledger contains an invalid debt.");
+    const payments = item.payments.map(payment => {
+      if (!payment || typeof payment.id !== "string" || !validMoney(payment.amount) || !isValidDate(payment.date)) {
+        throw new Error("The ledger contains an invalid debt repayment.");
+      }
+      return { id: payment.id, amount: payment.amount, date: payment.date };
+    });
+    if (payments.reduce((sum, payment) => sum + payment.amount, 0) > item.amount + 0.01) {
+      throw new Error("A debt's repayments exceed the original amount.");
+    }
+    return {
+      id: item.id,
+      name: item.name.slice(0, 100),
+      phone: item.phone.slice(0, 30),
+      amount: item.amount,
+      date: item.date,
+      dueDate: item.dueDate || "",
+      note: item.note.slice(0, 180),
+      payments
+    };
+  });
+
   const savings = value.savings.map(item => {
     if (
       !item || typeof item.id !== "string" || typeof item.name !== "string" ||
@@ -208,12 +244,22 @@ function validateLedger(value) {
     };
   });
 
-  return { currency: value.currency, transactions, loans, savings };
+  return { currency: value.currency, transactions, loans, debts, savings };
 }
 
 function setMonthOptions() {
-  const months = new Set([localDateString().slice(0, 7)]);
-  for (const transaction of ledger.transactions) months.add(transaction.date.slice(0, 7));
+  const selectedMonth = monthFilter.value;
+  const currentMonth = localDateString().slice(0, 7);
+  const transactionMonths = ledger.transactions.map(transaction => transaction.date.slice(0, 7));
+  const earliestMonth = transactionMonths.length ? transactionMonths.reduce((a, b) => a < b ? a : b) : currentMonth;
+  const latestMonth = transactionMonths.reduce((latest, month) => month > latest ? month : latest, currentMonth);
+  const months = new Set();
+  for (let month = earliestMonth; month <= latestMonth;) {
+    months.add(month);
+    const [year, monthNumber] = month.split("-").map(Number);
+    const next = new Date(year, monthNumber, 1);
+    month = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}`;
+  }
   const sorted = [...months].sort().reverse();
   monthFilter.replaceChildren();
   const allOption = document.createElement("option");
@@ -229,16 +275,36 @@ function setMonthOptions() {
     });
     monthFilter.append(option);
   }
-  if (!monthFilter.value || !sorted.includes(monthFilter.value)) {
+  if (selectedMonth === "all" || sorted.includes(selectedMonth)) {
+    monthFilter.value = selectedMonth;
+  } else {
     monthFilter.value = sorted[0] || "all";
   }
 }
 
 function activeTransactions(type = "") {
-  return ledger.transactions
+  const transactions = ledger.transactions
     .filter(item => monthFilter.value === "all" || item.date.startsWith(monthFilter.value))
     .filter(item => !type || item.type === type)
     .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  if (monthFilter.value !== "all" && (!type || type === "income" || type === "expense")) {
+    const openingBalance = ledger.transactions
+      .filter(item => item.date.slice(0, 7) < monthFilter.value)
+      .reduce((balance, item) => balance + (item.type === "income" ? item.amount : -item.amount), 0);
+    if (Math.abs(openingBalance) >= 0.005 && (!type || (openingBalance > 0 ? type === "income" : type === "expense"))) {
+      transactions.push({
+        id: `opening-balance-${monthFilter.value}`,
+        description: "Opening balance from previous months",
+        category: "Opening balance",
+        note: "Carried forward automatically",
+        type: openingBalance > 0 ? "income" : "expense",
+        amount: Math.round(Math.abs(openingBalance) * 100) / 100,
+        date: `${monthFilter.value}-01`,
+        isOpeningBalance: true
+      });
+    }
+  }
+  return transactions.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
 }
 
 function element(tag, className = "", text = "") {
@@ -271,6 +337,8 @@ function renderSummary() {
   document.querySelector("#expense-total").textContent = formatAmount(expenseTotal);
   document.querySelector("#expense-count").textContent = `${expenses.length} ${expenses.length === 1 ? "entry" : "entries"}`;
   document.querySelector("#balance-total").textContent = formatAmount(incomeTotal - expenseTotal);
+  document.querySelector("#balance-detail").textContent =
+    monthFilter.value === "all" ? "All recorded money in minus out" : "Includes opening balance";
   document.querySelector("#loans-total").textContent = formatAmount(outstanding);
   document.querySelector("#loans-count").textContent = `${ledger.loans.filter(loan =>
     loan.amount - loan.payments.reduce((sum, payment) => sum + payment.amount, 0) > 0.009).length} people`;
@@ -315,7 +383,7 @@ function createEntryRow(transaction, compact = false) {
   const amount = element("span", `entry-amount ${transaction.type}`, `${transaction.type === "income" ? "+" : "−"}${formatAmount(transaction.amount)}`);
   row.append(icon, copy, amount);
 
-  if (!compact && ledgerAccessRole !== "view_only") {
+  if (!compact && !transaction.isOpeningBalance && ledgerAccessRole !== "view_only") {
     const edit = element("button", "entry-delete", "✎");
     edit.type = "button";
     edit.dataset.action = "edit-transaction";
@@ -424,6 +492,78 @@ function renderLoans() {
   }
 }
 
+function renderDebts() {
+  const target = document.querySelector("#debt-list");
+  target.replaceChildren();
+  const openDebts = ledger.debts.filter(debt =>
+    debt.amount - debt.payments.reduce((sum, payment) => sum + payment.amount, 0) > 0.009);
+  const outstanding = openDebts.reduce((sum, debt) =>
+    sum + debt.amount - debt.payments.reduce((part, payment) => part + payment.amount, 0), 0);
+  document.querySelector("#debt-summary-copy").textContent =
+    `${formatAmount(outstanding)} outstanding to ${openDebts.length} ${openDebts.length === 1 ? "person" : "people"}.`;
+  if (!ledger.debts.length) {
+    target.append(createEmpty("No amounts owed yet. Add money someone lent or entrusted to you."));
+    return;
+  }
+
+  for (const debt of [...ledger.debts].sort((a, b) => b.date.localeCompare(a.date))) {
+    const paid = debt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+    const due = Math.max(0, debt.amount - paid);
+    const card = element("article", "loan-card");
+    const top = element("div", "loan-card-top");
+    const person = element("div");
+    person.append(element("h3", "loan-person", debt.name));
+    if (debt.phone) {
+      const phone = element("a", "loan-phone", debt.phone);
+      phone.href = `tel:${debt.phone.replace(/[^\d+]/g, "")}`;
+      person.append(phone);
+    }
+    const balance = element("div", "loan-balance");
+    balance.append(element("span", "loan-balance-label", due > 0.009 ? "I still owe" : "Paid"));
+    balance.append(element("span", "loan-balance-value", formatAmount(due)));
+    top.append(person, balance);
+    const details = [`Received ${new Date(`${debt.date}T00:00:00`).toLocaleDateString()} · ${formatAmount(debt.amount)}`];
+    if (debt.dueDate) details.push(`due ${new Date(`${debt.dueDate}T00:00:00`).toLocaleDateString()}`);
+    card.append(top, element("p", "loan-meta", details.join(" · ")));
+    if (debt.note) card.append(element("p", "loan-note", `"${debt.note}"`));
+    const progressTrack = element("div", "loan-progress");
+    const progressBar = element("div", "progress-bar");
+    progressBar.style.width = `${debt.amount ? Math.min(100, (paid / debt.amount) * 100) : 0}%`;
+    progressTrack.append(progressBar);
+    card.append(progressTrack);
+
+    const actions = element("div", "loan-actions");
+    if (ledgerAccessRole !== "view_only" && due > 0.009) {
+      const record = element("button", "button button-small button-soft", "Record payment");
+      record.type = "button";
+      record.dataset.action = "repay-debt";
+      record.dataset.id = debt.id;
+      const fullyPaid = element("button", "button button-small button-soft", "Mark fully paid");
+      fullyPaid.type = "button";
+      fullyPaid.dataset.action = "full-repay-debt";
+      fullyPaid.dataset.id = debt.id;
+      actions.append(record, fullyPaid);
+    }
+    if (ledgerAccessRole !== "view_only") {
+      const edit = element("button", "button button-small button-soft", "Edit");
+      edit.type = "button";
+      edit.dataset.action = "edit-debt";
+      edit.dataset.id = debt.id;
+      const remove = element("button", "button button-small button-soft", "Delete");
+      remove.type = "button";
+      remove.dataset.action = "delete-debt";
+      remove.dataset.id = debt.id;
+      actions.append(edit, remove);
+    }
+    if (actions.childElementCount) card.append(actions);
+    const lastPayment = [...debt.payments].sort((a, b) => b.date.localeCompare(a.date))[0];
+    if (lastPayment) {
+      card.append(element("p", "loan-repayment-row", `Last payment · ${new Date(`${lastPayment.date}T00:00:00`).toLocaleDateString()} · ${formatAmount(lastPayment.amount)}`));
+    }
+    target.append(card);
+  }
+}
+
 function renderSavings() {
   const target = document.querySelector("#savings-list");
   target.replaceChildren();
@@ -471,12 +611,13 @@ function render() {
   renderEntries("#income-list", activeTransactions("income"), "No income recorded for this period.");
   renderEntries("#costs-list", activeTransactions("expense"), "No costs recorded for this period.");
   renderLoans();
+  renderDebts();
   renderSavings();
   currencyInput.value = ledger.currency;
 }
 
 function setActiveView(viewName) {
-  const views = ["overview", "income", "costs", "loans", "savings"];
+  const views = ["overview", "income", "costs", "loans", "debts", "savings"];
   if (!views.includes(viewName)) return;
   activeView = viewName;
   document.querySelectorAll(".tab").forEach(tab => {
@@ -1019,6 +1160,149 @@ document.querySelector("#loan-list").addEventListener("click", async event => {
   }
 });
 
+document.querySelector("#add-debt").addEventListener("click", () => {
+  debtForm.reset();
+  document.querySelector("#debt-id").value = "";
+  document.querySelector("#debt-form-title").textContent = "Add an amount I owe";
+  document.querySelector("#debt-date").value = localDateString();
+  setMessage(debtMessage, "");
+  debtDialog.showModal();
+});
+
+debtForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (ledgerAccessRole === "view_only") return;
+  const amount = Number(document.querySelector("#debt-amount").value);
+  const date = document.querySelector("#debt-date").value;
+  const dueDate = document.querySelector("#debt-due").value;
+  const id = document.querySelector("#debt-id").value;
+  if (!validMoney(amount) || !isValidDate(date) || (dueDate && !isValidDate(dueDate))) {
+    setMessage(debtMessage, "Enter a valid amount and date.");
+    return;
+  }
+  const existing = ledger.debts.find(debt => debt.id === id);
+  const paid = existing?.payments.reduce((sum, payment) => sum + payment.amount, 0) || 0;
+  if (amount < paid) {
+    setMessage(debtMessage, "The original amount cannot be less than payments already recorded.");
+    return;
+  }
+  const debt = {
+    id: id || newId(),
+    name: document.querySelector("#creditor-name").value.trim(),
+    phone: document.querySelector("#creditor-phone").value.trim(),
+    amount: Math.round(amount * 100) / 100,
+    date,
+    dueDate,
+    note: document.querySelector("#debt-note").value.trim(),
+    payments: existing?.payments || []
+  };
+  if (!debt.name) {
+    setMessage(debtMessage, "Enter the person's name.");
+    return;
+  }
+  if (existing) ledger.debts = ledger.debts.map(item => item.id === id ? debt : item);
+  else ledger.debts.push(debt);
+  render();
+  try {
+    await persist();
+    debtDialog.close();
+  } catch {
+    setMessage(debtMessage, "This change was not synced. Reload the latest data before trying again.");
+  }
+});
+
+function openDebtEditor(id) {
+  const debt = ledger.debts.find(item => item.id === id);
+  if (!debt) return;
+  document.querySelector("#debt-id").value = debt.id;
+  document.querySelector("#debt-form-title").textContent = "Edit amount owed";
+  document.querySelector("#creditor-name").value = debt.name;
+  document.querySelector("#creditor-phone").value = debt.phone;
+  document.querySelector("#debt-amount").value = String(debt.amount);
+  document.querySelector("#debt-date").value = debt.date;
+  document.querySelector("#debt-due").value = debt.dueDate;
+  document.querySelector("#debt-note").value = debt.note;
+  setMessage(debtMessage, "");
+  debtDialog.showModal();
+}
+
+function openDebtRepaymentForm(id) {
+  const debt = ledger.debts.find(item => item.id === id);
+  if (!debt) return;
+  const paid = debt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const due = Math.max(0, debt.amount - paid);
+  document.querySelector("#debt-repayment-id").value = id;
+  document.querySelector("#debt-repayment-description").textContent = `You still owe ${debt.name} ${formatAmount(due)}.`;
+  document.querySelector("#debt-repayment-amount").value = "";
+  document.querySelector("#debt-repayment-amount").max = String(due);
+  document.querySelector("#debt-repayment-date").value = localDateString();
+  setMessage(document.querySelector("#debt-repayment-message"), "");
+  debtRepaymentDialog.showModal();
+}
+
+debtRepaymentForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  if (ledgerAccessRole === "view_only") return;
+  const id = document.querySelector("#debt-repayment-id").value;
+  const debt = ledger.debts.find(item => item.id === id);
+  const amount = Number(document.querySelector("#debt-repayment-amount").value);
+  const date = document.querySelector("#debt-repayment-date").value;
+  const message = document.querySelector("#debt-repayment-message");
+  if (!debt || !validMoney(amount) || !isValidDate(date)) {
+    setMessage(message, "Enter a valid payment amount and date.");
+    return;
+  }
+  const paid = debt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const remaining = debt.amount - paid;
+  if (amount > remaining + 0.001) {
+    setMessage(message, `The amount cannot exceed the remaining ${formatAmount(remaining)}.`);
+    return;
+  }
+  debt.payments.push({ id: newId(), amount: Math.round(amount * 100) / 100, date });
+  render();
+  try {
+    await persist();
+    debtRepaymentDialog.close();
+  } catch {
+    setMessage(message, "This payment was not synced. Reload the latest data before trying again.");
+  }
+});
+
+async function markDebtPaid(id) {
+  if (ledgerAccessRole === "view_only") return;
+  const debt = ledger.debts.find(item => item.id === id);
+  if (!debt) return;
+  const paid = debt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const remaining = Math.max(0, debt.amount - paid);
+  if (!remaining || !confirm(`Mark the remaining ${formatAmount(remaining)} owed to ${debt.name} as paid?`)) return;
+  debt.payments.push({ id: newId(), amount: Math.round(remaining * 100) / 100, date: localDateString() });
+  render();
+  try {
+    await persist();
+  } catch {
+    setSyncStatus("Debt payment not synced. Reload the latest ledger before continuing.", true);
+  }
+}
+
+document.querySelector("#debt-list").addEventListener("click", async event => {
+  if (ledgerAccessRole === "view_only") return;
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+  const { action, id } = button.dataset;
+  if (action === "repay-debt") return openDebtRepaymentForm(id);
+  if (action === "full-repay-debt") return markDebtPaid(id);
+  if (action === "edit-debt") return openDebtEditor(id);
+  const debt = ledger.debts.find(item => item.id === id);
+  if (!debt || !confirm(`Delete the amount owed to ${debt.name} and its payment history?`)) return;
+  ledger.debts = ledger.debts.filter(item => item.id !== id);
+  render();
+  try {
+    await persist();
+  } catch {
+    setSyncStatus("Debt deletion not synced. Reload the latest ledger before continuing.", true);
+  }
+});
+
 document.querySelector("#add-savings").addEventListener("click", () => {
   savingsForm.reset();
   document.querySelector("#savings-id").value = "";
@@ -1289,7 +1573,7 @@ restoreForm.addEventListener("submit", async event => {
     const backup = JSON.parse(await restoreFile.text());
     if (
       backup?.format !== BACKUP_FORMAT ||
-      ![1, BACKUP_VERSION].includes(backup.version) ||
+      ![1, 2, BACKUP_VERSION].includes(backup.version) ||
       typeof backup.salt !== "string" ||
       typeof backup.iv !== "string" ||
       typeof backup.ciphertext !== "string"

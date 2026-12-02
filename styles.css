@@ -1124,7 +1124,7 @@ button:focus-visible {
   }
 
   .tab {
-    min-width: 58px;
+    min-width: 44px;
     min-height: 46px;
     flex-direction: column;
     gap: 1px;

@@ -109,7 +109,7 @@
         <article class="summary-card">
           <div class="summary-top"><span>Left over</span><span class="summary-icon icon-balance" aria-hidden="true">⚖</span></div>
           <p class="summary-value" id="balance-total">$0.00</p>
-          <p class="summary-detail">In minus out</p>
+          <p class="summary-detail" id="balance-detail">In minus out</p>
         </article>
         <article class="summary-card clickable-card" id="loans-summary" role="button" tabindex="0" aria-label="See who owes you">
           <div class="summary-top"><span>People owe me</span><span class="summary-icon icon-loan" aria-hidden="true">♧</span></div>
@@ -128,6 +128,7 @@
         <button class="tab" type="button" data-view="income"><span aria-hidden="true">↙</span>Money in</button>
         <button class="tab" type="button" data-view="costs"><span aria-hidden="true">▤</span>Costs</button>
         <button class="tab" type="button" data-view="loans"><span aria-hidden="true">♧</span>Loans</button>
+        <button class="tab" type="button" data-view="debts"><span aria-hidden="true">↗</span>I owe</button>
         <button class="tab" type="button" data-view="savings"><span aria-hidden="true">▱</span>Savings</button>
       </nav>
 
@@ -182,6 +183,16 @@
             <button class="button button-primary" id="add-loan" type="button">+ Add loan</button>
           </div>
           <div id="loan-list" class="loan-list"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-debts" aria-label="Money I owe">
+        <section class="panel page-panel">
+          <div class="section-toolbar">
+            <div class="panel-heading"><div><h2>Money I owe</h2><p id="debt-summary-copy">Track money borrowed or held for others</p></div></div>
+            <button class="button button-primary" id="add-debt" type="button">+ Add amount I owe</button>
+          </div>
+          <div id="debt-list" class="loan-list"></div>
         </section>
       </section>
 
@@ -257,6 +268,37 @@
       </form>
     </dialog>
 
+    <dialog class="form-dialog" id="debt-dialog">
+      <form id="debt-form">
+        <div class="dialog-heading"><div><p class="eyebrow">Money borrowed or held</p><h2 id="debt-form-title">Add an amount I owe</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <input id="debt-id" type="hidden" />
+        <label class="field"><span>Person's name</span><input id="creditor-name" maxlength="100" required /></label>
+        <label class="field"><span>Phone number <span class="optional">(optional)</span></span><input id="creditor-phone" type="tel" maxlength="30" /></label>
+        <div class="form-row">
+          <label class="field"><span>Amount I owe</span><input id="debt-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
+          <label class="field"><span>Date received</span><input id="debt-date" type="date" required /></label>
+        </div>
+        <label class="field"><span>Due date <span class="optional">(optional)</span></span><input id="debt-due" type="date" /></label>
+        <label class="field"><span>Note <span class="optional">(optional)</span></span><input id="debt-note" maxlength="180" /></label>
+        <div class="form-actions"><button class="button button-primary" type="submit">Save amount owed</button><button class="button button-quiet" type="button" data-close-dialog>Cancel</button></div>
+        <p class="status-message" id="debt-message" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+
+    <dialog class="form-dialog" id="debt-repayment-dialog">
+      <form id="debt-repayment-form">
+        <div class="dialog-heading"><div><p class="eyebrow">Debt payment</p><h2>Record money I paid</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <input id="debt-repayment-id" type="hidden" />
+        <p class="dialog-description" id="debt-repayment-description"></p>
+        <div class="form-row">
+          <label class="field"><span>Amount paid</span><input id="debt-repayment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" required /></label>
+          <label class="field"><span>Date paid</span><input id="debt-repayment-date" type="date" required /></label>
+        </div>
+        <div class="form-actions"><button class="button button-primary" type="submit">Record payment</button><button class="button button-quiet" type="button" data-close-dialog>Cancel</button></div>
+        <p class="status-message" id="debt-repayment-message" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
+
     <dialog class="form-dialog" id="savings-dialog">
       <form id="savings-form">
         <div class="dialog-heading"><div><p class="eyebrow">Savings goal</p><h2 id="savings-form-title">Add a savings place</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
@@ -286,7 +328,7 @@
     <dialog class="form-dialog" id="members-dialog">
       <form id="members-form" onsubmit="return false">
         <div class="dialog-heading"><div><p class="eyebrow">Access levels</p><h2>Ledger members</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
-        <p class="dialog-description">Owner users can see and edit everything. No Loans users can edit the ledger but cannot see or open Loans.</p>
+        <p class="dialog-description">Owner users can see and edit everything. No Loans users can edit the ledger but cannot see or open loan or debt records.</p>
         <div id="members-list" class="entry-list"></div>
         <p class="status-message" id="members-message" role="status" aria-live="polite"></p>
         <div class="form-actions"><button class="button button-primary" type="button" data-close-dialog>Done</button></div>
