@@ -93,6 +93,17 @@ button {
   font-size: 12px;
 }
 
+.paynow-brand {
+  margin: 18px 0 0;
+  text-align: center;
+}
+
+.paynow-brand img {
+  display: inline-block;
+  width: min(190px, 100%);
+  height: auto;
+}
+
 .trial-banner {
   margin: 0;
   padding: 9px 22px;

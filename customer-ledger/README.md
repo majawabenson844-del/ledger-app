@@ -28,7 +28,17 @@ This is a separate customer-facing copy of the ledger. It does not use or change
 
 Paynow's official [integration key guide](https://developers.paynow.co.zw/docs/paynow/integration_generation/) says to register and verify a Paynow account, add the local bank-account details where settlements should be paid, then create an Advanced Integration and choose its payment methods. The integration ID and key are generated for that integration; keep the key private and use Supabase secrets for it. Ask Paynow which payment methods and settlement options are currently available for your merchant account. Its [developer quickstart](https://developers.paynow.co.zw/docs/paynow/nodejs_quickstart/) documents card payments and EcoCash/OneMoney mobile payments; InnBucks and Omari were not listed there, so confirm their availability directly with Paynow.
 
-This app offers one-time renewals: **USD $3 monthly, USD $10 quarterly, or USD $20 yearly**. The server confirms a payment by polling Paynow before activating the subscription. First use Paynow's test-mode integration to verify checkout, callback, and subscription activation. Before accepting real payments, follow Paynow's production-key guidance and confirm your integration is configured to charge USD at the displayed amounts. Real charges and bank settlement cannot be tested until Paynow approves and configures your merchant account.
+This app offers one-time renewals: **USD $3 monthly, USD $10 quarterly, or USD $20 yearly**. The plan buttons use Paynow Advanced Integration: the server checks Paynow's payment status and activates a subscription only after payment is confirmed. The Paynow image on the billing screen is branding; payments still go through the server-created checkout, not a static Payment Request link. A static Payment Request link does not call this app's payment-confirmation flow and must not be used for subscription activation.
+
+### Test before going live
+
+Paynow's [integration key guide](https://developers.paynow.co.zw/docs/paynow/integration_generation/) says a newly created Advanced Integration can be used in test mode and recommends generating a new integration key when moving from development to live. Keep the test integration ID and key in the Supabase Edge Function secrets only; never put the key in browser code or send it in chat.
+
+1. In Supabase CLI, link to the customer-ledger project and set the Paynow test integration ID/key and the customer-ledger `APP_URL` as described above.
+2. Deploy `create-paynow-payment` and `paynow-notify`.
+3. Use a test customer account, choose a plan, and complete a test payment using the test procedure/payment methods provided by Paynow for your merchant account. Do not enter real card or mobile-money details unless Paynow confirms you are in its test environment.
+4. Confirm the browser returns to the ledger, then select **I have paid — check status** if the subscription has not updated yet. Verify that only a Paynow-confirmed payment activates the subscription. Check the Supabase Edge Function logs if checkout or notification fails.
+5. Before accepting real payments, follow Paynow's instructions to generate a production integration key, update the `PAYNOW_INTEGRATION_KEY` Supabase secret, and confirm the merchant account is approved and configured for USD and the displayed prices. Do not test the production key with a real charge unless you intend to make that payment. Settlement and real payment methods depend on Paynow's merchant approval and setup.
 
 ## Account and data behavior
 
