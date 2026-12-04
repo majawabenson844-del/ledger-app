@@ -37,7 +37,7 @@ Paynow's [integration key guide](https://developers.paynow.co.zw/docs/paynow/int
 1. In Supabase CLI, link to the customer-ledger project and set the Paynow test integration ID/key and the customer-ledger `APP_URL` as described above.
 2. Deploy `create-paynow-payment` and `paynow-notify`.
 3. Use a test customer account, choose a plan, and complete a test payment using the test procedure/payment methods provided by Paynow for your merchant account. Do not enter real card or mobile-money details unless Paynow confirms you are in its test environment.
-4. Confirm the browser returns to the ledger, then select **I have paid — check status** if the subscription has not updated yet. Verify that only a Paynow-confirmed payment activates the subscription. Check the Supabase Edge Function logs if checkout or notification fails.
+4. Confirm the browser returns to the ledger, then select **I have paid — check status** if the subscription has not updated yet. Verify that only a Paynow-confirmed payment activates the subscription. If checkout reports a connection failure, check the `create-paynow-payment` Edge Function logs; a temporary Paynow connection reset can be retried, and the app will not mark the subscription paid without confirmation.
 5. Before accepting real payments, follow Paynow's instructions to generate a production integration key, update the `PAYNOW_INTEGRATION_KEY` Supabase secret, and confirm the merchant account is approved and configured for USD and the displayed prices. Do not test the production key with a real charge unless you intend to make that payment. Settlement and real payment methods depend on Paynow's merchant approval and setup.
 
 ## Account and data behavior

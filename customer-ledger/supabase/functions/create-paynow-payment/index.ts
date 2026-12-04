@@ -84,9 +84,29 @@ Deno.serve(async request => {
     const payment = paynow.createPayment(reference, userData.user.email);
     payment.add(plan.label, plan.amount);
 
-    const result = await paynow.send(payment);
+    let result;
+    try {
+      result = await paynow.send(payment);
+    } catch (error) {
+      console.error("Paynow checkout request failed:", error);
+      const { error: cleanupError } = await admin.from("payment_orders").delete().eq("reference", reference);
+      if (cleanupError) console.error("Could not remove failed payment order:", cleanupError);
+      return jsonResponse({
+        error: "Could not connect to Paynow to start checkout. No payment link was returned. Please try again later."
+      }, 502);
+    }
+
+    if (!result) {
+      const { error: cleanupError } = await admin.from("payment_orders").delete().eq("reference", reference);
+      if (cleanupError) console.error("Could not remove failed payment order:", cleanupError);
+      return jsonResponse({
+        error: "Paynow did not return a checkout response. No payment link was created. Please try again later."
+      }, 502);
+    }
+
     if (!result.success || !result.redirectUrl || !result.pollUrl) {
-      await admin.from("payment_orders").delete().eq("reference", reference);
+      const { error: cleanupError } = await admin.from("payment_orders").delete().eq("reference", reference);
+      if (cleanupError) console.error("Could not remove failed payment order:", cleanupError);
       return jsonResponse({ error: result.error || "Paynow could not start the payment." }, 502);
     }
 

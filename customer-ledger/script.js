@@ -1589,7 +1589,17 @@ document.querySelectorAll("[data-plan]").forEach(button => {
       if (!data?.redirectUrl) throw new Error(data?.error || "Paynow did not return a checkout link.");
       window.location.assign(data.redirectUrl);
     } catch (error) {
-      setMessage(billingMessage, `Could not start payment: ${error.message}`);
+      let detail = error.message || "Please try again later.";
+      const response = error.context;
+      if (response && typeof response.clone === "function") {
+        try {
+          const body = await response.clone().json();
+          if (typeof body?.error === "string") detail = body.error;
+        } catch (responseError) {
+          console.warn("Could not read the payment error response.", responseError);
+        }
+      }
+      setMessage(billingMessage, `Could not start payment: ${detail}`);
       button.disabled = false;
     }
   });
