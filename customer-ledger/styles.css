@@ -14,6 +14,86 @@
   --shadow: 0 2px 9px rgba(39, 43, 29, 0.045);
 }
 
+.owner-dashboard {
+  margin: 18px 0;
+}
+
+.owner-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.owner-kpis .summary-card {
+  display: grid;
+  align-content: space-between;
+  min-height: 92px;
+  padding: 14px;
+  border-radius: 14px;
+  font-size: 11px;
+}
+
+.owner-kpis strong {
+  margin-top: 9px;
+  font-size: 25px;
+}
+
+.owner-requests-heading {
+  margin-top: 22px;
+}
+
+.owner-requests-heading h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.owner-request-list {
+  display: grid;
+  gap: 11px;
+  margin-top: 12px;
+}
+
+.owner-request {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+}
+
+.owner-request h4,
+.owner-request p {
+  margin: 0 0 8px;
+}
+
+.owner-request h4 {
+  font-size: 14px;
+}
+
+.owner-request > p {
+  color: #647168;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.owner-request .owner-request-reason {
+  margin-top: 12px;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
+
+.owner-request .owner-request-date {
+  font-size: 10px;
+}
+
+.owner-exemption-date {
+  max-width: 360px;
+}
+
+.exemption-request-status {
+  margin: 10px 0;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -44,6 +124,7 @@ button {
 .gate-shell {
   min-height: 100vh;
   display: grid;
+  grid-template-rows: 1fr auto;
   place-items: center;
   padding: 22px;
   background:
@@ -57,6 +138,15 @@ button {
   border-radius: 17px;
   background: var(--paper);
   box-shadow: 0 24px 70px rgba(3, 18, 13, 0.28);
+  align-self: center;
+}
+
+.gate-brand-footer {
+  margin: 14px 0 18px;
+  color: rgba(255, 253, 247, 0.78);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-align: center;
 }
 
 .plan-list {
@@ -188,6 +278,7 @@ button {
 
 .field input,
 .field select,
+.field textarea,
 .currency-control select,
 .month-picker select {
   width: 100%;
@@ -202,8 +293,16 @@ button {
   font-size: 13px;
 }
 
+.field textarea {
+  height: auto;
+  min-height: 110px;
+  padding: 11px;
+  resize: vertical;
+}
+
 .field input:focus,
 .field select:focus,
+.field textarea:focus,
 .currency-control select:focus,
 .month-picker select:focus {
   border-color: #9ab8a3;

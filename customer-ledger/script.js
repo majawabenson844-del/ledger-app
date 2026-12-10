@@ -15,6 +15,12 @@ const authPassword = document.querySelector("#auth-password");
 const authMessage = document.querySelector("#auth-message");
 const billingScreen = document.querySelector("#billing-screen");
 const billingMessage = document.querySelector("#billing-message");
+const exemptionRequestDialog = document.querySelector("#exemption-request-dialog");
+const exemptionRequestForm = document.querySelector("#exemption-request-form");
+const exemptionRequestMessage = document.querySelector("#exemption-request-message");
+const exemptionRequestStatus = document.querySelector("#exemption-request-status");
+const ownerDashboard = document.querySelector("#owner-dashboard");
+const ownerDashboardMessage = document.querySelector("#owner-dashboard-message");
 const app = document.querySelector("#ledger-app");
 const syncStatus = document.querySelector("#sync-status");
 const currencyInput = document.querySelector("#currency");
@@ -58,6 +64,8 @@ let subscription = null;
 let authAction = "signin";
 let accessExpiryTimer = null;
 let passwordRecoveryActive = false;
+let isOwnerAccount = false;
+let hasPendingExemptionRequest = false;
 
 function emptyLedger() {
   return { currency: DEFAULT_CURRENCY, transactions: [], loans: [], debts: [], savings: [] };
@@ -746,10 +754,13 @@ function showAuthScreen(message = "") {
   clearTimeout(accessExpiryTimer);
   session = null;
   subscription = null;
+  isOwnerAccount = false;
+  hasPendingExemptionRequest = false;
   revision = 0;
   ledger = emptyLedger();
   app.hidden = true;
   billingScreen.hidden = true;
+  ownerDashboard.hidden = true;
   authScreen.hidden = false;
   authPassword.value = "";
   document.querySelector("#reload-button").hidden = true;
@@ -768,9 +779,12 @@ async function loadPersonalRecord() {
 
 function scheduleAccessExpiry() {
   clearTimeout(accessExpiryTimer);
-  const expiry = subscription?.status === "active"
-    ? Date.parse(subscription.current_period_end)
-    : Date.parse(subscription?.trial_ends_at);
+  if (subscription?.is_owner || (hasCurrentExemption(subscription) && !subscription.exemption_ends_at)) return;
+  const expiry = hasCurrentExemption(subscription)
+    ? Date.parse(subscription.exemption_ends_at)
+    : subscription?.status === "active"
+      ? Date.parse(subscription.current_period_end)
+      : Date.parse(subscription?.trial_ends_at);
   if (!Number.isFinite(expiry)) return;
   const delay = Math.min(Math.max(0, expiry - Date.now()), 2147483647);
   accessExpiryTimer = setTimeout(verifyAccessAfterExpiry, delay);
@@ -789,21 +803,27 @@ async function verifyAccessAfterExpiry() {
 }
 
 function hasCurrentAccess(account) {
-  const now = Date.now();
+  if (account?.is_owner) return true;
+  if (hasCurrentExemption(account)) return true;
   return account?.status === "active"
-    ? Date.parse(account.current_period_end) > now
-    : account?.status === "trialing" && Date.parse(account.trial_ends_at) > now;
+    ? Date.parse(account.current_period_end) > Date.now()
+    : account?.status === "trialing" && Date.parse(account.trial_ends_at) > Date.now();
+}
+
+function hasCurrentExemption(account) {
+  return account?.is_exempt === true
+    && (!account.exemption_ends_at || Date.parse(account.exemption_ends_at) > Date.now());
 }
 
 async function loadSubscription() {
   const { data, error } = await client
     .from("customer_subscriptions")
-    .select("status, plan, trial_ends_at, current_period_end")
+    .select("status, plan, trial_ends_at, current_period_end, is_exempt, exemption_ends_at")
     .eq("user_id", session.user.id)
     .maybeSingle();
   if (error) throw error;
   if (!data) throw new Error("Your account subscription could not be found. Contact support.");
-  return data;
+  return { ...data, is_owner: isOwnerAccount };
 }
 
 function showBillingScreen(account) {
@@ -817,7 +837,109 @@ function showBillingScreen(account) {
   document.querySelector("#billing-description").textContent = trialing
     ? `Your free trial is active until ${new Date(account.trial_ends_at).toLocaleDateString()}. Select a plan to pay when ready.`
     : "Your 7-day free trial has ended. Choose a plan to continue using your ledger.";
+  document.querySelector("#request-exemption-billing").hidden = isOwnerAccount;
+  void loadExemptionStatus().catch(error => {
+    document.querySelector("#billing-exemption-status").textContent = `Could not load exemption request status: ${error.message}`;
+  });
   setMessage(billingMessage, "");
+}
+
+async function loadExemptionStatus() {
+  const { data, error } = await client.rpc("get_customer_exemption_status");
+  if (error) throw error;
+  hasPendingExemptionRequest = data?.request_status === "pending";
+  const requestButton = document.querySelector("#request-exemption-button");
+  const billingRequestButton = document.querySelector("#request-exemption-billing");
+  for (const button of [requestButton, billingRequestButton]) {
+    button.disabled = hasPendingExemptionRequest;
+    button.title = hasPendingExemptionRequest ? "Your request is awaiting the owner's decision." : "";
+  }
+  const statusText = data?.request_status === "pending"
+    ? "Your exemption request is awaiting the owner's decision."
+    : data?.request_status === "approved"
+      ? `Your exemption was approved${data.exemption_ends_at ? ` until ${new Date(data.exemption_ends_at).toLocaleDateString()}` : " with no end date"}.`
+      : data?.request_status === "declined"
+        ? "Your latest exemption request was declined. You may submit another request."
+        : "";
+  exemptionRequestStatus.textContent = statusText;
+  const billingStatus = document.querySelector("#billing-exemption-status");
+  if (billingStatus) billingStatus.textContent = statusText;
+}
+
+async function loadOwnerDashboard() {
+  if (!isOwnerAccount) return;
+  const { data, error } = await client.rpc("get_customer_owner_dashboard");
+  if (error) throw error;
+  document.querySelector("#owner-total-users").textContent = String(data.total_users ?? 0);
+  document.querySelector("#owner-logged-in-users").textContent = String(data.logged_in_users ?? 0);
+  document.querySelector("#owner-total-requests").textContent = String(data.total_requests ?? 0);
+  document.querySelector("#owner-pending-requests").textContent = String(data.pending_requests_count ?? 0);
+  const list = document.querySelector("#owner-request-list");
+  list.replaceChildren();
+  const requests = Array.isArray(data.pending_requests) ? data.pending_requests : [];
+  if (!requests.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "There are no pending exemption requests.";
+    list.append(empty);
+    return;
+  }
+  for (const request of requests) {
+    const card = document.createElement("article");
+    card.className = "owner-request";
+    const heading = document.createElement("h4");
+    heading.textContent = `${request.first_name} ${request.last_name} (@${request.username})`;
+    const email = document.createElement("p");
+    email.textContent = request.email;
+    const reason = document.createElement("p");
+    reason.className = "owner-request-reason";
+    reason.textContent = request.reason;
+    const requestedAt = document.createElement("p");
+    requestedAt.className = "owner-request-date";
+    requestedAt.textContent = `Requested ${new Date(request.requested_at).toLocaleString()}`;
+    const endDateLabel = document.createElement("label");
+    endDateLabel.className = "field owner-exemption-date";
+    const endDateText = document.createElement("span");
+    endDateText.textContent = "Exemption end date (optional; leave blank for no end date)";
+    const endDateInput = document.createElement("input");
+    endDateInput.type = "date";
+    endDateInput.min = localDateString();
+    endDateLabel.append(endDateText, endDateInput);
+    const actions = document.createElement("div");
+    actions.className = "form-actions";
+    const approveButton = document.createElement("button");
+    approveButton.className = "button button-primary";
+    approveButton.type = "button";
+    approveButton.textContent = "Approve";
+    const declineButton = document.createElement("button");
+    declineButton.className = "button button-quiet";
+    declineButton.type = "button";
+    declineButton.textContent = "Decline";
+    approveButton.addEventListener("click", () => decideExemptionRequest(request.id, true, endDateInput.value));
+    declineButton.addEventListener("click", () => decideExemptionRequest(request.id, false, ""));
+    actions.append(approveButton, declineButton);
+    card.append(heading, email, reason, requestedAt, endDateLabel, actions);
+    list.append(card);
+  }
+}
+
+async function decideExemptionRequest(requestId, approved, endDate) {
+  setMessage(ownerDashboardMessage, approved ? "Approving exemption…" : "Declining request…");
+  try {
+    const exemptionEndsAt = approved && endDate
+      ? new Date(`${endDate}T23:59:59`).toISOString()
+      : null;
+    const { error } = await client.rpc("decide_customer_exemption_request", {
+      p_request_id: requestId,
+      p_approved: approved,
+      p_exemption_ends_at: exemptionEndsAt
+    });
+    if (error) throw error;
+    await loadOwnerDashboard();
+    setMessage(ownerDashboardMessage, approved ? "Exemption approved." : "Request declined.", true);
+  } catch (error) {
+    setMessage(ownerDashboardMessage, `Could not update request: ${error.message}`);
+  }
 }
 
 async function loadPersonalLedger() {
@@ -834,6 +956,11 @@ async function activateSession(nextSession) {
   authScreen.hidden = true;
   activationPromise = (async () => {
     try {
+      const { error: activityError } = await client.rpc("record_customer_login_activity");
+      if (activityError) throw activityError;
+      const { data: ownerStatus, error: ownerError } = await client.rpc("is_customer_ledger_owner");
+      if (ownerError) throw ownerError;
+      isOwnerAccount = ownerStatus === true;
       subscription = await loadSubscription();
       if (!hasCurrentAccess(subscription)) {
         showBillingScreen(subscription);
@@ -846,11 +973,27 @@ async function activateSession(nextSession) {
       const trialStatus = document.querySelector("#trial-status");
       if (trialStatus) {
         const remaining = Math.max(0, Math.ceil((Date.parse(subscription.trial_ends_at) - Date.now()) / 86400000));
-        trialStatus.textContent = subscription.status === "trialing"
-          ? `${remaining} day${remaining === 1 ? "" : "s"} left in your free trial`
-          : "Subscription active";
+        trialStatus.textContent = isOwnerAccount
+          ? "Owner account — subscription exempt"
+          : hasCurrentExemption(subscription)
+            ? `Subscription exempt${subscription.exemption_ends_at ? ` until ${new Date(subscription.exemption_ends_at).toLocaleDateString()}` : ""}`
+            : subscription.status === "trialing"
+              ? `${remaining} day${remaining === 1 ? "" : "s"} left in your free trial`
+              : "Subscription active";
       }
       showDashboard();
+      try {
+        await loadExemptionStatus();
+      } catch (error) {
+        exemptionRequestStatus.textContent = `Could not load exemption request status: ${error.message}`;
+      }
+      if (isOwnerAccount) {
+        try {
+          await loadOwnerDashboard();
+        } catch (error) {
+          setMessage(ownerDashboardMessage, `Could not load owner dashboard: ${error.message}`);
+        }
+      }
     } catch (error) {
       showAuthScreen(`Could not open your account: ${error.message}`);
     } finally {
@@ -872,6 +1015,8 @@ function showDashboard() {
   authScreen.hidden = true;
   billingScreen.hidden = true;
   app.hidden = false;
+  ownerDashboard.hidden = !isOwnerAccount;
+  document.querySelector("#request-exemption-button").hidden = isOwnerAccount;
   document.querySelector("#reload-button").hidden = true;
   currencyInput.value = ledger.currency;
   render();
@@ -1577,6 +1722,61 @@ document.querySelector("#billing-button").addEventListener("click", () => {
   showBillingScreen(subscription);
 });
 
+document.querySelector("#refresh-owner-dashboard").addEventListener("click", async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  setMessage(ownerDashboardMessage, "Refreshing owner dashboard…");
+  try {
+    await loadOwnerDashboard();
+    setMessage(ownerDashboardMessage, "Owner dashboard is up to date.", true);
+  } catch (error) {
+    setMessage(ownerDashboardMessage, `Could not refresh owner dashboard: ${error.message}`);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+function openExemptionRequestDialog() {
+  exemptionRequestForm.reset();
+  setMessage(exemptionRequestMessage, "");
+  if (hasPendingExemptionRequest) {
+    setMessage(exemptionRequestMessage, "Your request is already awaiting the owner's decision.");
+  }
+  exemptionRequestDialog.showModal();
+  document.querySelector("#exemption-request-reason").focus();
+}
+
+document.querySelector("#request-exemption-button").addEventListener("click", openExemptionRequestDialog);
+document.querySelector("#request-exemption-billing").addEventListener("click", openExemptionRequestDialog);
+
+exemptionRequestForm.addEventListener("submit", async event => {
+  event.preventDefault();
+  const button = document.querySelector("#submit-exemption-request");
+  button.disabled = true;
+  setMessage(exemptionRequestMessage, "Sending your request…");
+  try {
+    const reason = document.querySelector("#exemption-request-reason").value.trim();
+    const { error } = await client.rpc("submit_customer_exemption_request", { p_reason: reason });
+    if (error) throw error;
+    exemptionRequestDialog.close();
+    exemptionRequestForm.reset();
+    await loadExemptionStatus();
+    if (!app.hidden) {
+      setSyncStatus("Your exemption request was sent to the owner.");
+      if (isOwnerAccount) await loadOwnerDashboard();
+    } else {
+      setMessage(billingMessage, "Your exemption request was sent to the owner.", true);
+    }
+  } catch (error) {
+    const message = `Could not send request: ${error.message}`;
+    if (exemptionRequestDialog.open) setMessage(exemptionRequestMessage, message);
+    else if (!app.hidden) setSyncStatus(message, true);
+    else setMessage(billingMessage, message);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 document.querySelectorAll("[data-plan]").forEach(button => {
   button.addEventListener("click", async () => {
     button.disabled = true;
@@ -1608,16 +1808,17 @@ document.querySelectorAll("[data-plan]").forEach(button => {
 document.querySelector("#refresh-billing").addEventListener("click", async () => {
   const button = document.querySelector("#refresh-billing");
   button.disabled = true;
-  setMessage(billingMessage, "Checking payment status…");
+  setMessage(billingMessage, "Checking your access status…");
   try {
     subscription = await loadSubscription();
+    await loadExemptionStatus();
     if (hasCurrentAccess(subscription)) {
       await loadPersonalLedger();
       scheduleAccessExpiry();
       showDashboard();
     } else {
       showBillingScreen(subscription);
-      setMessage(billingMessage, "Payment is not confirmed yet. If you have just paid, wait briefly and check again.");
+      setMessage(billingMessage, "Your subscription or exemption is not active yet. If a payment was just made, wait briefly and check again.");
     }
   } catch (error) {
     setMessage(billingMessage, `Could not check your subscription: ${error.message}`);

@@ -5,7 +5,7 @@ This is a separate customer-facing copy of the ledger. It does not use or change
 ## Set up the app
 
 1. Create a **new Supabase project** for this app. Do not reuse the existing shared-ledger project.
-2. In that project's SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql).
+2. In that project's SQL Editor, run [`supabase-setup.sql`](./supabase-setup.sql). When upgrading an existing deployment, run the updated SQL again before deploying the updated `username-login` Edge Function.
 3. In `supabase-config.js`, enter the new project's project URL and publishable key. Never put a `service_role` key in this file.
 4. In Supabase Authentication settings, enable email/password sign-up and set the minimum password length to 10 or more. For the current no-cost pilot, email confirmation is disabled so customers can sign up without the built-in email sender; this leaves email addresses unverified and password-reset emails may not reach customers. Configure custom SMTP before relying on email verification or self-service password recovery. Set the site URL and allowed redirect URL to the deployed app URL.
 5. From the repository root, enter the customer app folder, link the Supabase project, set Edge Function secrets, and deploy the functions:
@@ -32,17 +32,21 @@ This app offers one-time renewals: **USD $3 monthly, USD $10 quarterly, or USD $
 
 ### Test before going live
 
-Paynow's [integration key guide](https://developers.paynow.co.zw/docs/paynow/integration_generation/) says a newly created Advanced Integration can be used in test mode and recommends generating a new integration key when moving from development to live. Keep the test integration ID and key in the Supabase Edge Function secrets only; never put the key in browser code or send it in chat.
+Paynow's [test-mode guide](https://developers.paynow.co.zw/docs/paynow/test_mode/) says a newly created integration can be tested without moving real money. Keep the test integration ID and key in the Supabase Edge Function secrets only; never put the key in browser code or send it in chat. For testing, set the Edge Function secret `PAYNOW_AUTH_EMAIL` to the email address of the Paynow merchant account that owns the test integration. The checkout uses this as Paynow's `authemail`; if it is unset, it uses the signed-in ledger customer's email, which cannot complete Paynow's fake-payment flow.
 
-1. In Supabase CLI, link to the customer-ledger project and set the Paynow test integration ID/key and the customer-ledger `APP_URL` as described above.
+1. In Supabase, set `PAYNOW_INTEGRATION_ID` and `PAYNOW_INTEGRATION_KEY` to the test integration values, set `PAYNOW_AUTH_EMAIL` to the owning merchant account email, and set `APP_URL` to the customer-ledger URL.
 2. Deploy `create-paynow-payment` and `paynow-notify`.
-3. Use a test customer account, choose a plan, and complete a test payment using the test procedure/payment methods provided by Paynow for your merchant account. Do not enter real card or mobile-money details unless Paynow confirms you are in its test environment.
-4. Confirm the browser returns to the ledger, then select **I have paid — check status** if the subscription has not updated yet. Verify that only a Paynow-confirmed payment activates the subscription. If checkout reports a connection failure, check the `create-paynow-payment` Edge Function logs; a temporary Paynow connection reset can be retried, and the app will not mark the subscription paid without confirmation.
-5. Before accepting real payments, follow Paynow's instructions to generate a production integration key, update the `PAYNOW_INTEGRATION_KEY` Supabase secret, and confirm the merchant account is approved and configured for USD and the displayed prices. Do not test the production key with a real charge unless you intend to make that payment. Settlement and real payment methods depend on Paynow's merchant approval and setup.
+3. Sign in to the ledger with a test customer account, choose a plan, and continue to Paynow. On the Paynow page, select **TESTING: Faked Success** and click **Make Payment**. Only the merchant account that owns the integration can complete this fake payment. No money is moved.
+4. Confirm the browser returns to the ledger, then select **I have paid — check status** if the subscription has not updated yet. Verify that only a Paynow-confirmed payment activates the subscription. If checkout reports a connection failure, check the `create-paynow-payment` Edge Function logs; the app will not mark the subscription paid without confirmation.
+5. Before accepting real payments, follow Paynow's instructions to request live status and use the production integration credentials. Clear `PAYNOW_AUTH_EMAIL` or set it to the intended payer email, and confirm the merchant account is approved and configured for USD and the displayed prices. Do not test the production key with a real charge unless you intend to make that payment.
 
 ## Account and data behavior
 
 - New accounts collect first name, surname, email, username, and password. Usernames are unique. Sign-in uses username and password; password reset uses the account email.
+- The existing owner account must use the reserved username `Tina2001`. Only that account can see the owner dashboard, all-time registered/logged-in-user counts, exemption-request totals, and approve or decline requests. New sign-ups cannot claim the reserved owner username.
+- Signed-in customers can request a subscription exemption and explain why. The owner can approve it indefinitely or set an end date, or decline it. An approved exemption keeps the ledger available for its approved period; after expiry, the customer must pay or submit another request.
+- The owner account is exempt from subscription charges. Login KPIs count distinct customer accounts that have successfully signed in at least once. Existing login history is initialized from Supabase Auth; subsequent successful sessions update a protected per-user activity record.
+- The login and billing screens show the “Benson Majawa & Sons” footer.
 - A seven-day trial starts when the Supabase account is created. After it expires, the ledger stays inaccessible until a Paynow payment is confirmed.
 - Every customer's ledger is isolated by authenticated user ID. Supabase stores ledger contents as JSON protected by row-level security; it is not end-to-end encrypted. Encrypted backups remain available.
 - This is a static front end with Supabase Edge Functions for username authentication and Paynow. Never deploy without the SQL setup and functions; those enforce account isolation, password-login throttling, trial gating, and payment confirmation.
