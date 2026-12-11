@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0f2a22" />
-    <meta name="description" content="A private, shared financial dashboard for Benson Majawa." />
-    <title>Benson Majawa's Financial Details</title>
+    <meta name="description" content="Your private personal financial ledger." />
+    <title>My Financial Ledger</title>
     <link rel="stylesheet" href="styles.css" />
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
     <script src="supabase-config.js"></script>
@@ -13,58 +13,74 @@
   <body>
     <main class="gate-shell" id="auth-screen">
       <section class="gate-card" aria-labelledby="auth-title">
-        <div class="brand-mark" aria-hidden="true">BM</div>
-        <p class="eyebrow">Private ledger</p>
+        <div class="brand-mark" aria-hidden="true">L</div>
+        <p class="eyebrow">Personal ledger</p>
         <h1 id="auth-title">Welcome back</h1>
-        <p class="gate-description">Sign in with an invited account to open the shared financial dashboard.</p>
-        <form id="auth-form" autocomplete="off">
-          <label class="field">
+        <p class="gate-description" id="auth-description">Sign in to open your private financial ledger.</p>
+        <form id="auth-form">
+          <label class="field" id="first-name-field" hidden>
+            <span>First name</span>
+            <input id="first-name" type="text" autocomplete="given-name" maxlength="80" />
+          </label>
+          <label class="field" id="last-name-field" hidden>
+            <span>Surname</span>
+            <input id="last-name" type="text" autocomplete="family-name" maxlength="80" />
+          </label>
+          <label class="field" id="username-field" hidden>
+            <span>Username</span>
+            <input id="auth-username" type="text" autocomplete="username" minlength="3" maxlength="30" />
+          </label>
+          <label class="field" id="signup-email-field" hidden>
             <span>Email</span>
-            <input id="shared-login-email" name="shared-ledger-identity" type="text" inputmode="email" autocomplete="off" autocapitalize="none" spellcheck="false" required />
+            <input id="signup-email" type="email" autocomplete="email" />
+          </label>
+          <label class="field">
+            <span id="auth-identity-label">Username</span>
+            <input id="auth-email" type="text" autocomplete="username" required />
           </label>
           <label class="field" id="auth-password-field">
             <span>Password</span>
-            <input id="shared-login-password" name="shared-ledger-secret" type="password" autocomplete="off" required />
+            <input id="auth-password" type="password" autocomplete="current-password" required />
           </label>
           <button class="button button-primary full-width" id="auth-submit" type="submit">Sign in</button>
           <button class="text-button" id="reset-password" type="button">Forgot password?</button>
+          <button class="text-button" id="auth-toggle" type="button">Create an account</button>
           <p class="status-message" id="auth-message" role="status" aria-live="polite"></p>
         </form>
-        <p class="gate-footnote">Use the invited email address, not your personal-ledger username. Access is limited to accounts invited by the ledger owner.</p>
+        <p class="gate-footnote">Your ledger is private to your account. Password resets are sent to your email.</p>
       </section>
+      <footer class="gate-brand-footer">Developer Benson Majawa &amp; Sons</footer>
     </main>
 
-    <main class="gate-shell" id="lock-screen" hidden>
-      <section class="gate-card" aria-labelledby="lock-title">
-        <div class="brand-mark" aria-hidden="true">BM</div>
-        <p class="eyebrow">Encrypted shared ledger</p>
-        <h1 id="lock-title">Unlock your dashboard</h1>
-        <p class="gate-description" id="lock-description">
-          Enter the shared passphrase. It encrypts the financial data before it is sent to the database.
-        </p>
-        <form id="unlock-form">
-          <label class="field">
-            <span>Shared passphrase</span>
-            <input id="passphrase" type="password" autocomplete="current-password" minlength="10" required />
-          </label>
-          <label class="field" id="confirm-field" hidden>
-            <span>Confirm passphrase</span>
-            <input id="passphrase-confirm" type="password" autocomplete="new-password" minlength="10" />
-          </label>
-          <button class="button button-primary full-width" id="unlock-button" type="submit">Unlock dashboard</button>
-          <p class="status-message" id="lock-message" role="status" aria-live="polite"></p>
-        </form>
-        <p class="gate-footnote">Keep the passphrase private and backed up. It cannot be reset if forgotten.</p>
+    <main class="gate-shell" id="billing-screen" hidden>
+      <section class="gate-card" aria-labelledby="billing-title">
+        <div class="brand-mark" aria-hidden="true">L</div>
+        <p class="eyebrow">Your account</p>
+        <h1 id="billing-title">Choose a plan</h1>
+        <p class="gate-description" id="billing-description">Your 7-day free trial has ended. Choose a plan to continue using your ledger.</p>
+        <div class="plan-list">
+          <button class="plan-option" type="button" data-plan="monthly"><strong>USD $3</strong><span>per month</span></button>
+          <button class="plan-option" type="button" data-plan="quarterly"><strong>USD $10</strong><span>per quarter</span></button>
+          <button class="plan-option" type="button" data-plan="yearly"><strong>USD $20</strong><span>per year</span></button>
+        </div>
+        <p class="paynow-brand"><img src="https://www.paynow.co.zw/Content/Buttons/Medium_buttons/button_pay-now_medium.png" alt="Paynow secure online payments" /></p>
+        <p class="gate-footnote">Plan buttons open a Paynow checkout. Your subscription activates after Paynow confirms payment. Available payment methods depend on your merchant setup.</p>
+        <p class="status-message" id="billing-message" role="status" aria-live="polite"></p>
+        <button class="text-button" id="request-exemption-billing" type="button">Request a subscription exemption</button>
+        <p class="status-message" id="billing-exemption-status" role="status" aria-live="polite"></p>
+        <button class="text-button" id="refresh-billing" type="button">Check access status</button>
+        <button class="text-button" id="billing-logout" type="button">Sign out</button>
       </section>
+      <footer class="gate-brand-footer">Benson Majawa &amp; Sons</footer>
     </main>
 
     <main class="app-shell" id="ledger-app" hidden>
       <header class="topbar">
-        <a class="brand" href="#" aria-label="Benson Majawa's ledger home">
-          <span class="brand-mark" aria-hidden="true">BM</span>
+        <a class="brand" href="#" aria-label="Personal ledger home">
+          <span class="brand-mark" aria-hidden="true">L</span>
           <span class="brand-copy">
-            <span class="brand-kicker">Private ledger</span>
-            <span class="brand-name">Benson Majawa's Financial Details</span>
+            <span class="brand-kicker">Personal ledger</span>
+            <span class="brand-name">My Financial Ledger</span>
           </span>
         </a>
         <div class="top-actions">
@@ -76,13 +92,32 @@
               <option value="ZAR">ZAR R</option>
             </select>
           </label>
-          <button class="button button-outline" id="members-button" type="button" hidden>Members</button>
+          <button class="button button-outline" id="billing-button" type="button">Plans</button>
           <button class="button button-outline" id="backup-button" type="button">Encrypted backup</button>
           <button class="button button-outline" id="restore-button" type="button">Restore backup</button>
           <button class="button button-outline" id="logout-button" type="button">Sign out</button>
           <input id="restore-file" type="file" accept=".json,application/json" hidden />
         </div>
       </header>
+
+      <p class="trial-banner" id="trial-status" role="status" aria-live="polite"></p>
+
+      <section class="owner-dashboard panel" id="owner-dashboard" aria-labelledby="owner-dashboard-title" hidden>
+        <div class="panel-heading">
+          <div><h2 id="owner-dashboard-title">Owner dashboard</h2><p>All-time customer activity and exemption requests</p></div>
+          <button class="button button-outline" id="refresh-owner-dashboard" type="button">Refresh</button>
+        </div>
+        <div class="owner-kpis" aria-live="polite">
+          <article class="summary-card"><span>Registered users</span><strong id="owner-total-users">0</strong></article>
+          <article class="summary-card"><span>Users logged in (all time)</span><strong id="owner-logged-in-users">0</strong></article>
+          <article class="summary-card"><span>Exemption requests (all time)</span><strong id="owner-total-requests">0</strong></article>
+          <article class="summary-card"><span>Pending requests</span><strong id="owner-pending-requests">0</strong></article>
+        </div>
+        <div class="panel-heading owner-requests-heading"><div><h3>Exemption requests</h3></div></div>
+        <div id="owner-request-list" class="owner-request-list"></div>
+        <p class="status-message" id="owner-dashboard-message" role="status" aria-live="polite"></p>
+      </section>
+      <p class="status-message exemption-request-status" id="exemption-request-status" role="status" aria-live="polite"></p>
 
       <section class="hero" aria-labelledby="app-title">
         <div class="hero-copy">
@@ -212,13 +247,24 @@
       </div>
 
       <footer class="footer">
-        <span id="sync-status" role="status" aria-live="polite">Connecting to your shared ledger…</span>
+        <span id="sync-status" role="status" aria-live="polite">Connecting to your ledger…</span>
         <div class="footer-actions">
-          <button class="text-button" id="reload-button" type="button" hidden>Reload shared updates</button>
+          <button class="text-button" id="request-exemption-button" type="button">Request subscription exemption</button>
+          <button class="text-button" id="reload-button" type="button" hidden>Reload latest data</button>
           <button class="text-button" id="csv-button" type="button">Export transactions CSV</button>
         </div>
       </footer>
     </main>
+
+    <dialog class="form-dialog" id="exemption-request-dialog">
+      <form id="exemption-request-form">
+        <div class="dialog-heading"><div><p class="eyebrow">Subscription request</p><h2>Request an exemption</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
+        <p class="dialog-description">Explain why you are requesting to use the ledger without a paid subscription. The owner will review your request.</p>
+        <label class="field"><span>Reason</span><textarea id="exemption-request-reason" minlength="10" maxlength="2000" rows="5" required></textarea></label>
+        <div class="form-actions"><button class="button button-primary" id="submit-exemption-request" type="submit">Send request</button><button class="button button-quiet" type="button" data-close-dialog>Cancel</button></div>
+        <p class="status-message" id="exemption-request-message" role="status" aria-live="polite"></p>
+      </form>
+    </dialog>
 
     <dialog class="form-dialog" id="transaction-dialog">
       <form id="transaction-form" method="dialog">
@@ -328,20 +374,10 @@
       </form>
     </dialog>
 
-    <dialog class="form-dialog" id="members-dialog">
-      <form id="members-form" onsubmit="return false">
-        <div class="dialog-heading"><div><p class="eyebrow">Access levels</p><h2>Ledger members</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
-        <p class="dialog-description">Owner users can see and edit everything. No Loans users can edit the ledger but cannot see or open loan or debt records.</p>
-        <div id="members-list" class="entry-list"></div>
-        <p class="status-message" id="members-message" role="status" aria-live="polite"></p>
-        <div class="form-actions"><button class="button button-primary" type="button" data-close-dialog>Done</button></div>
-      </form>
-    </dialog>
-
     <dialog class="form-dialog" id="restore-dialog">
       <form id="restore-form">
         <div class="dialog-heading"><div><p class="eyebrow">Encrypted backup</p><h2>Restore your ledger</h2></div><button class="icon-close" type="button" data-close-dialog aria-label="Close">×</button></div>
-        <p class="dialog-description">Enter the passphrase that encrypted this backup. The restored data will be re-encrypted with the current shared passphrase before syncing.</p>
+        <p class="dialog-description">Enter the passphrase used when this backup was created. Restored data will be saved to your personal ledger.</p>
         <label class="field"><span>Backup passphrase</span><input id="restore-passphrase" type="password" autocomplete="current-password" minlength="10" required /></label>
         <p class="status-message" id="restore-message" role="status" aria-live="polite"></p>
         <div class="form-actions"><button class="button button-primary" type="submit">Decrypt and restore</button><button class="button button-quiet" type="button" data-close-dialog>Cancel</button></div>
