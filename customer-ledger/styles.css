@@ -1367,3 +1367,18 @@ button:focus-visible {
     gap: 8px;
   }
 }
+.bill{
+  background:url("https://commons.wikimedia.org/wiki/Special:FilePath/Obverse_of_the_series_2009_$100_Federal_Reserve_Note.jpg?width=320") center/cover no-repeat;
+  border:none;
+  box-shadow:0 10px 22px rgba(0,0,0,.35);
+}
+.bill span{opacity:0}
+.bill::before{display:none}
+.coin{
+  background:url("https://commons.wikimedia.org/wiki/Special:FilePath/George_Washington_Presidential_$1_Coin_obverse.png?width=120") center/contain no-repeat;
+  border:none;
+  box-shadow:none;
+  color:transparent;
+  width:52px;
+  height:52px;
+}
