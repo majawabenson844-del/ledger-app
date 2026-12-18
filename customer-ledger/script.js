@@ -2006,10 +2006,17 @@ document.querySelector("#helpForm").onsubmit=async e=>{
  e.preventDefault();const input=document.querySelector("#helpInput");const q=input.value.trim();if(!q)return;input.value="";addMsg(q,"me");
  const low=q.toLowerCase();const hit=FAQS.find(f=>f[2].some(k=>low.includes(k)));
  if(hit){setTimeout(()=>addMsg(hit[1],"bot"),300);return}
- try{
-   if(!client||!session?.user)throw new Error("not signed in");
-   const {error}=await client.from("support_requests").insert({user_id:session.user.id,email:session.user.email,message:q});
+try{
+   const emailMatch=q.match(/[^\s]+@[^\s]+\.[^\s]+/);
+   if(!session?.user && !emailMatch){
+     addMsg("I can send that to Support. Please send it again with your email included, example: my email is name@gmail.com, I cannot create account","bot");return;
+   }
+   const {error}=await client.from("support_requests").insert({
+     user_id:session?.user?.id||null,
+     email:session?.user?.email||emailMatch[0],
+     message:q
+   });
    if(error)throw error;
-   addMsg("I could not answer that automatically. I have sent it to Support. We will contact you soon on your account email.","bot");
- }catch(err){addMsg("Please sign in first, then send your question again so Support can contact you.","bot")}
+   addMsg("I could not answer that automatically. I have sent it to Support. We will contact you soon on your email.","bot");
+ }catch(err){addMsg("Error: "+err.message+" | session: "+(session?.user?.email||"none"),"bot")}
 };
