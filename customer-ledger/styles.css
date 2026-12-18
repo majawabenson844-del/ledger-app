@@ -1382,3 +1382,10 @@ button:focus-visible {
   width:52px;
   height:52px;
 }
+html, body{
+  background-repeat:no-repeat !important;
+  background-size:cover !important;
+  background-position:center top !important;
+  background-attachment:fixed !important;
+  min-height:100vh;
+}
