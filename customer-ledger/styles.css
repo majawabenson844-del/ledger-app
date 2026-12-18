@@ -1382,10 +1382,17 @@ button:focus-visible {
   width:52px;
   height:52px;
 }
-html, body{
-  background-repeat:no-repeat !important;
-  background-size:cover !important;
-  background-position:center top !important;
-  background-attachment:fixed !important;
-  min-height:100vh;
-}
+.money-float{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;perspective:800px}
+.money-float .bill{position:absolute;bottom:-80px;width:110px;height:48px;animation:billFloat 10s linear infinite}
+.money-float .coin{position:absolute;bottom:-60px;animation:coinFloat 8s linear infinite}
+.money-float>*:nth-child(1){left:6%;animation-delay:0s}
+.money-float>*:nth-child(2){left:18%;animation-delay:1.5s}
+.money-float>*:nth-child(3){left:32%;animation-delay:3s}
+.money-float>*:nth-child(4){left:47%;animation-delay:.8s}
+.money-float>*:nth-child(5){left:60%;animation-delay:2.4s}
+.money-float>*:nth-child(6){left:72%;animation-delay:4.2s}
+.money-float>*:nth-child(7){left:84%;animation-delay:1s}
+.money-float>*:nth-child(8){left:93%;animation-delay:5s}
+@keyframes billFloat{0%{transform:translateY(0) rotateZ(-8deg)}100%{transform:translateY(-120vh) rotateZ(8deg)}}
+@keyframes coinFloat{0%{transform:translateY(0) rotateY(0)}100%{transform:translateY(-120vh) rotateY(1080deg)}}
+.app-shell,.gate-shell{position:relative;z-index:1}
