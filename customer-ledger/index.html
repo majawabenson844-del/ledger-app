@@ -410,7 +410,7 @@
     </dialog>
 
     <script src="script.js" defer></script>
-    <button id="supportBtn" type="button">💬 Help</button>
+   <button id="supportBtn" type="button">💬 Help</button>
 <div id="helpBox" hidden>
   <div id="helpHead">Private Financial Ledger Help <button id="helpClose" type="button">×</button></div>
   <div id="helpMsgs"><p class="bot">Hi, tap a question or type your own.</p><div id="helpQs"></div></div>
@@ -433,33 +433,5 @@
 #helpInput{flex:1;min-width:0;padding:11px;border:1px solid #ddd;border-radius:999px}
 #helpForm button{background:#236449;color:#fff;border:0;border-radius:999px;padding:0 16px;font-weight:700}
 </style>
-<script>
-const FAQS=[
-["How do I add income or expense?","Tap Money in for income, or Cost for expense. Enter description, amount, date and category, then Save entry.",["income","expense","cost","add money","salary"]],
-["How do I record money I lent someone?","Go to Loans tab, tap Add a loan, enter person's name, phone, amount and date. Their balance will show under Still owes.",["lent","loan","owes me","borrow"]],
-["How do I record repayment?","Go to Loans, find the person, tap Record paid back, enter amount and date. Or Mark fully repaid if they cleared it.",["repayment","paid back","repaid","pay back"]],
-["How do I record money I owe?","Go to Debts / I Owe tab, add the person, amount and date. Record payment when you pay them.",["i owe","debt","owe someone"]],
-["I paid but Premium did not activate","Wait 2 minutes and sign out and in again. If still not active, type your payment date and phone number used here and Support will check.",["paid","premium","activate","payment","paynow"]],
-["I forgot my password","On sign in screen tap Forgot password, enter your account email, open reset link sent to email.",["password","forgot","reset","login","sign in"]],
-["Is my data private?","Yes. Your ledger is in your own account. Other customers cannot see your entries.",["private","privacy","safe","data"]],
-["How do I backup or restore?","Use Export to save a backup file, keep it safe. Use Restore backup to load it back.",["backup","restore","export"]]
-];
-const helpBox=document.querySelector("#helpBox"),helpMsgs=document.querySelector("#helpMsgs"),helpQs=document.querySelector("#helpQs");
-function addMsg(t,c){const p=document.createElement("p");p.className=c;p.textContent=t;helpMsgs.append(p);helpMsgs.scrollTop=helpMsgs.scrollHeight}
-FAQS.forEach(f=>{const b=document.createElement("button");b.type="button";b.textContent=f[0];b.onclick=()=>{addMsg(f[0],"me");setTimeout(()=>addMsg(f[1],"bot"),300)};helpQs.append(b)});
-document.querySelector("#supportBtn").onclick=()=>helpBox.hidden=!helpBox.hidden;
-document.querySelector("#helpClose").onclick=()=>helpBox.hidden=true;
-document.querySelector("#helpForm").onsubmit=async e=>{
- e.preventDefault();const input=document.querySelector("#helpInput");const q=input.value.trim();if(!q)return;input.value="";addMsg(q,"me");
- const low=q.toLowerCase();const hit=FAQS.find(f=>f[2].some(k=>low.includes(k)));
- if(hit){setTimeout(()=>addMsg(hit[1],"bot"),300);return}
- try{
-   if(!client||!session?.user)throw new Error("not signed in");
-   const {error}=await client.from("support_requests").insert({user_id:session.user.id,email:session.user.email,message:q});
-   if(error)throw error;
-   addMsg("I could not answer that automatically. I have sent it to Support. We will contact you soon on your account email.","bot");
- }catch(err){addMsg("Please sign in first, then send your question again so Support can contact you.","bot")}
-};
-</script>
    </body>
 </html>
