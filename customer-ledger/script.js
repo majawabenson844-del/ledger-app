@@ -2020,3 +2020,52 @@ try{
    addMsg("I could not answer that automatically. I have sent it to Support. We will contact you soon on your email.","bot");
  }catch(err){addMsg("Error: "+err.message+" | session: "+(session?.user?.email||"none"),"bot")}
 };
+// Admin Support Inbox
+const ADMIN_EMAIL="privatefinancialledgersledgers@gmail.com";
+const adminBtn=document.createElement("button");
+adminBtn.textContent="Support Inbox";
+adminBtn.style.cssText="position:fixed;right:16px;bottom:90px;z-index:9999;padding:12px 16px;border-radius:999px;display:none";
+document.body.appendChild(adminBtn);
+
+const adminPanel=document.createElement("div");
+adminPanel.style.cssText="position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:16px;display:none";
+document.body.appendChild(adminPanel);
+
+setInterval(()=>{
+  adminBtn.style.display=(session?.user?.email===ADMIN_EMAIL)?"block":"none";
+},1000);
+
+adminBtn.onclick=async()=>{
+  adminPanel.style.display="block";
+  adminPanel.innerHTML="<button id='closeAdmin'>Close</button><h2>Support Inbox</h2><p>Loading...</p>";
+  document.getElementById("closeAdmin").onclick=()=>adminPanel.style.display="none";
+  const {data,error}=await client.from("support_requests").select("*").order("created_at",{ascending:false});
+  if(error){adminPanel.innerHTML+="<p>Error: "+error.message+"</p>";return;}
+  adminPanel.querySelector("p").remove();
+  if(!data.length)adminPanel.innerHTML+="<p>No messages yet.</p>";
+  data.forEach(m=>{
+    const box=document.createElement("div");
+    box.style.cssText="border:1px solid #ccc;border-radius:12px;padding:12px;margin:12px 0";
+    const info=document.createElement("p");
+    info.textContent=(m.email||"No email")+" | "+new Date(m.created_at).toLocaleString();
+    const msg=document.createElement("p");
+    msg.textContent=m.message;
+    const reply=document.createElement("textarea");
+    reply.placeholder="Type your reply...";
+    reply.value=m.reply||"";
+    reply.style.cssText="width:100%;min-height:80px";
+    const save=document.createElement("button");
+    save.textContent=m.reply?"Update Reply":"Send Reply";
+    save.onclick=async()=>{
+      if(!reply.value.trim())return alert("Type a reply first");
+      save.textContent="Saving...";
+      const {error}=await client.from("support_requests")
+        .update({reply:reply.value.trim(),replied_at:new Date().toISOString()})
+        .eq("id",m.id);
+      if(error){alert("Error: "+error.message);save.textContent="Send Reply";return;}
+      save.textContent="Reply Saved ✓";
+    };
+    box.append(info,msg,reply,save);
+    adminPanel.appendChild(box);
+  });
+};
