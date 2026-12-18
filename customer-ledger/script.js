@@ -2010,6 +2010,7 @@ try{
    const emailMatch=q.match(/[^\s]+@[^\s]+\.[^\s]+/);
    if(!session?.user && !emailMatch){
      addMsg("If you are having challenges to sign in or create account, send a message with your email included: my email is name@gmail.com, I cannot create account. Otherwise, please sign in first and ask your question.","bot");return;
+   }
    const {error}=await client.from("support_requests").insert({
      user_id:session?.user?.id||null,
      email:session?.user?.email||emailMatch[0],
