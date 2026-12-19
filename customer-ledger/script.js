@@ -2035,37 +2035,82 @@ setInterval(()=>{
   adminBtn.style.display=(session?.user?.email===ADMIN_EMAIL)?"block":"none";
 },1000);
 
-adminBtn.onclick=async()=>{
-  adminPanel.style.display="block";
-  adminPanel.innerHTML="<button id='closeAdmin'>Close</button><h2>Support Inbox</h2><p>Loading...</p>";
-  document.getElementById("closeAdmin").onclick=()=>adminPanel.style.display="none";
-  const {data,error}=await client.from("support_requests").select("*").order("created_at",{ascending:false});
-  if(error){adminPanel.innerHTML+="<p>Error: "+error.message+"</p>";return;}
-  adminPanel.querySelector("p").remove();
-  if(!data.length)adminPanel.innerHTML+="<p>No messages yet.</p>";
-  data.forEach(m=>{
-    const box=document.createElement("div");
-    box.style.cssText="border:1px solid #ccc;border-radius:12px;padding:12px;margin:12px 0";
-    const info=document.createElement("p");
-    info.textContent=(m.email||"No email")+" | "+new Date(m.created_at).toLocaleString();
-    const msg=document.createElement("p");
-    msg.textContent=m.message;
-    const reply=document.createElement("textarea");
-    reply.placeholder="Type your reply...";
-    reply.value=m.reply||"";
-    reply.style.cssText="width:100%;min-height:80px";
-    const save=document.createElement("button");
-    save.textContent=m.reply?"Update Reply":"Send Reply";
-    save.onclick=async()=>{
-      if(!reply.value.trim())return alert("Type a reply first");
-      save.textContent="Saving...";
-      const {error}=await client.from("support_requests")
-        .update({reply:reply.value.trim(),replied_at:new Date().toISOString()})
-        .eq("id",m.id);
-      if(error){alert("Error: "+error.message);save.textContent="Send Reply";return;}
-      save.textContent="Reply Saved ✓";
-    };
-    box.append(info,msg,reply,save);
-    adminPanel.appendChild(box);
-  });
+/ Admin Dashboard + Customer Support
+const ADMIN_EMAIL = "privatefinancialledgersledgers@gmail.com";
+const isAdmin = () => session?.user?.email === ADMIN_EMAIL;
+
+const adminBtn = document.createElement("button");
+adminBtn.textContent = "Admin";
+adminBtn.style.cssText = "position:fixed;right:16px;bottom:90px;z-index:9999;padding:12px 16px;border-radius:999px;display:none";
+document.body.appendChild(adminBtn);
+
+const adminPanel = document.createElement("div");
+adminPanel.style.cssText = "position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:16px;display:none";
+document.body.appendChild(adminPanel);
+
+setInterval(() => { adminBtn.style.display = isAdmin() ? "block" : "none"; }, 1000);
+
+function memberStatus(r) {
+  if (r.is_exempt && (!r.exemption_ends_at || new Date(r.exemption_ends_at) > new Date())) return "Exempted";
+  if (r.sub_status === "active" || Number(r.paid_orders) > 0) return "Paid";
+  if (r.sub_status === "trialing") return "Trialing";
+  return "Not Paid";
+}
+
+adminBtn.onclick = async () => {
+  adminPanel.style.display = "block";
+  adminPanel.innerHTML = "<button onclick=\"this.parentElement.style.display='none'\">Close</button><h2>Admin</h2><button id='tabCustomers'>Customer Database</button> <button id='tabSupport'>Support Responses</button><div id='adminBody'>Loading...</div>";
+  const body = document.getElementById("adminBody");
+  const { data: members, error } = await client.rpc("get_admin_overview");
+  if (error) { body.textContent = "Error: " + error.message; return; }
+
+  const showCustomers = () => {
+    body.innerHTML = "<h3>Customer Database</h3>";
+    members.forEach(m => {
+      const d = document.createElement("div");
+      d.style.cssText = "border:1px solid #ccc;border-radius:12px;padding:12px;margin:10px 0";
+      d.textContent = ${m.email} | Joined: ${new Date(m.joined_at).toLocaleDateString()} | Last login: ${m.last_sign_in_at ? new Date(m.last_sign_in_at).toLocaleString() : "never"} | Status: ${memberStatus(m)} | Open support: ${m.open_support};
+      body.appendChild(d);
+    });
+  };
+
+  const showSupport = async () => {
+    body.innerHTML = "<h3>Support Responses</h3><p>Loading...</p>";
+    const { data: tickets, error } = await client.from("support_requests").select("*").neq("status", "resolved").order("created_at", { ascending: false });
+    if (error) { body.textContent = "Error: " + error.message; return; }
+    body.querySelector("p").remove();
+    const byEmail = {};
+    tickets.forEach(t => { (byEmail[t.email] = byEmail[t.email] || []).push(t); });
+    Object.entries(byEmail).sort((a, b) => b[1].length - a[1].length).forEach(([email, list]) => {
+      const box = document.createElement("div");
+      box.style.cssText = "border:1px solid #ccc;border-radius:12px;padding:12px;margin:12px 0";
+      const head = document.createElement("h4");
+      head.textContent = ${email}  (${list.length} unresolved);
+      box.appendChild(head);
+      list.forEach(t => {
+        const p = document.createElement("p");
+        p.textContent = ${new Date(t.created_at).toLocaleString()} - ${t.message};
+        box.appendChild(p);
+      });
+      const reply = document.createElement("textarea");
+      reply.placeholder = "Reply to this customer...";
+      reply.style.cssText = "width:100%;min-height:80px";
+      const send = document.createElement("button");
+      send.textContent = "Send Reply";
+      send.onclick = async () => {
+        if (!reply.value.trim()) return alert("Type a reply first");
+        send.textContent = "Sending...";
+        const { error } = await client.from("support_requests").update({ reply: reply.value.trim(), status: "replied" }).in("id", list.map(x => x.id));
+        if (error) { alert("Error: " + error.message); send.textContent = "Send Reply"; return; }
+        send.textContent = "Reply Sent ✓";
+      };
+      box.append(reply, send);
+      body.appendChild(box);
+    });
+    if (!tickets.length) body.innerHTML += "<p>No open issues.</p>";
+  };
+
+  document.getElementById("tabCustomers").onclick = showCustomers;
+  document.getElementById("tabSupport").onclick = showSupport;
+  showCustomers();
 };
