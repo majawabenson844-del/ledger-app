@@ -2017,7 +2017,7 @@ try{
      message:q
    });
    if(error)throw error;
-   addMsg("I could not answer that automatically. I have sent it to Support. We will contact you soon on your email.","bot");
+   addMsg("Please hold on while our member of the support team is looking into your question. We will contact you soon on your email.","bot");
  }catch(err){addMsg("Error: "+err.message+" | session: "+(session?.user?.email||"none"),"bot")}
 };
 // Admin Dashboard
@@ -2030,7 +2030,7 @@ var adminPanel = document.createElement("div");
 adminPanel.style.cssText = "position:fixed;inset:0;background:#fff;z-index:10000;overflow:auto;padding:16px;display:none";
 document.body.appendChild(adminPanel);
 setInterval(function() {
-  adminBtn.style.display = (session && session.user && session.user.email === ADMIN_EMAIL) ? "block" : "none";
+  adminBtn.style.display = (session && session.user && (session.user.email === ADMIN_EMAIL || session.user.user_metadata && session.user.user_metadata.username === "Tina2001")) ? "block" : "none";
 }, 1000);
 function memberStatus(r) {
   if (r.is_exempt && (!r.exemption_ends_at || new Date(r.exemption_ends_at) > new Date())) return "Exempted";
