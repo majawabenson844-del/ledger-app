@@ -2021,7 +2021,7 @@ try{
  }catch(err){addMsg("Error: "+err.message+" | session: "+(session?.user?.email||"none"),"bot")}
 };
 // Admin Dashboard
-var ADMIN_EMAIL = "privatefinancialledgersledgers@gmail.com";
+var ADMIN_EMAIL = "majawabenson844@gmail.com";
 var adminBtn = document.createElement("button");
 adminBtn.textContent = "Admin";
 adminBtn.style.cssText = "position:fixed;right:16px;bottom:90px;z-index:9999;padding:12px 16px;border-radius:999px;display:none";
